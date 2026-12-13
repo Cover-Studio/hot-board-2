@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>热榜台 2.0 · 按你的领域挑选题</title>
+<style>
+:root{
+  --bg:#F5F4F1; --card:#FFFFFF; --ink:#1A1A18; --mute:#6D6A61;
+  --line:#E3E1DB; --red:#B33A2B; --amber:#B87A2B; --green:#2F6B4F;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font:15px/1.5 "PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+
+header{
+  position:sticky; top:0; z-index:20; background:var(--bg);
+  border-bottom:1px solid var(--line);
+  padding:14px 22px 0;
+}
+.top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.brand{font-size:22px;font-weight:700;letter-spacing:1px}
+.brand em{font-style:normal;color:var(--red)}
+.sub{color:var(--mute);font-size:13px}
+.spacer{flex:1}
+.btn{
+  border:1px solid var(--line); background:var(--card); color:var(--ink);
+  padding:6px 14px; font-size:13px; border-radius:2px;
+}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.primary:hover{background:#000}
+.btn:disabled{opacity:.45;cursor:default}
+
+.tabs{display:flex;gap:2px;margin-top:12px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{
+  border:none;background:transparent;color:var(--mute);
+  padding:8px 14px;font-size:14px;border-bottom:2px solid transparent;white-space:nowrap;
+}
+.tab:hover{color:var(--ink)}
+.tab.on{color:var(--ink);font-weight:600;border-bottom-color:var(--red)}
+.tab .n{color:var(--mute);font-size:12px;margin-left:4px;font-weight:400}
+
+.tools{display:flex;align-items:center;gap:14px;padding:10px 22px;flex-wrap:wrap;
+  position:sticky;top:0;z-index:15;background:var(--bg);border-bottom:1px solid var(--line)}
+.search{
+  flex:1;min-width:200px;max-width:420px;
+  border:1px solid var(--line);background:var(--card);
+  padding:7px 12px;font-size:14px;border-radius:2px;color:var(--ink);
+}
+.search:focus{outline:none;border-color:var(--ink)}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);cursor:pointer;user-select:none}
+.chk input{accent-color:var(--red);cursor:pointer}
+.chk.on{color:var(--ink);font-weight:600}
+
+main{padding:18px 22px 60px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
+@media (max-width:760px){ .grid{grid-template-columns:1fr} main,header,.tools{padding-left:14px;padding-right:14px} }
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:2px;overflow:hidden}
+.card-h{
+  display:flex;align-items:center;gap:8px;padding:11px 14px;
+  border-bottom:1px solid var(--line);background:#FBFAF8;
+}
+.card-h .name{font-weight:600;font-size:14px}
+.card-h .cnt{font-size:12px;color:var(--mute)}
+.card-h .dot{width:6px;height:6px;border-radius:50%;background:var(--green)}
+.card-h .dot.off{background:var(--mute)}
+.card-h .dot.err{background:var(--red)}
+
+ol.list{list-style:none;margin:0;padding:0}
+.row{display:flex;gap:10px;padding:9px 14px;border-bottom:1px solid #F0EEE9;align-items:flex-start}
+.row:last-child{border-bottom:none}
+.row:hover{background:#FBFAF8}
+.rank{
+  flex:0 0 22px;height:20px;line-height:20px;text-align:center;
+  font-size:12px;font-variant-numeric:tabular-nums;color:var(--mute);
+}
+.rank.top{background:var(--red);color:#fff;border-radius:2px;font-weight:600}
+.rank.top2{background:#D96A57;color:#fff;border-radius:2px;font-weight:600}
+.rank.top3{background:#E39B7E;color:#fff;border-radius:2px;font-weight:600}
+.body{flex:1;min-width:0}
+.title{display:block;font-size:14.5px;line-height:1.45;word-break:break-word}
+.title:hover{color:var(--red);text-decoration:underline;text-underline-offset:3px}
+.meta{display:flex;gap:8px;margin-top:3px;font-size:12px;color:var(--mute);flex-wrap:wrap;align-items:center}
+.hot{font-variant-numeric:tabular-nums}
+.tag{border:1px solid var(--line);padding:0 5px;border-radius:2px}
+.tag.hit{color:var(--green);border-color:#CBDCD2;background:#F2F7F4}
+.tag.strong{color:#fff;background:var(--red);border-color:var(--red)}
+.tag.warn{color:var(--amber);border-color:#E6D6BE;background:#FBF5EA}
+.copy{
+  flex:0 0 auto;border:1px solid transparent;background:transparent;color:var(--mute);
+  font-size:12px;padding:3px 7px;border-radius:2px;opacity:.32;
+}
+.row:hover .copy{opacity:1}
+.copy:hover{border-color:var(--line);color:var(--ink);background:#fff}
+.copy.done{color:var(--green);opacity:1}
+
+.hidden-note{
+  padding:8px 14px;font-size:12px;color:var(--mute);
+  background:#FBFAF8;border-top:1px dashed var(--line);
+}
+.hidden-note b{color:var(--amber);font-weight:600}
+.empty{padding:26px 14px;text-align:center;color:var(--mute);font-size:13px}
+.err-box{padding:14px;color:var(--red);font-size:13px;background:#FBF2F0}
+
+.bar{display:flex;align-items:center;gap:10px;margin-bottom:14px;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.bar b{color:var(--ink)}
+.toast{
+  position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(20px);
+  background:var(--ink);color:#fff;padding:9px 18px;font-size:13px;border-radius:2px;
+  opacity:0;transition:.22s;pointer-events:none;z-index:50;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.skel{padding:14px}
+.skel i{display:block;height:12px;background:#EFEDE8;margin-bottom:11px;border-radius:2px}
+.skel i:nth-child(odd){width:78%}
+.auto{font-size:12px;color:#A8A49A;margin-left:10px;white-space:nowrap}
+@media (max-width:720px){.auto{display:none}}
+@media (max-width:560px){
+  body{overflow-x:hidden}
+  header{padding:10px 12px 0}
+  .top{gap:8px}
+  .brand{font-size:19px}
+  .sub{font-size:12px}
+  .top .btn{padding:5px 9px;font-size:12.5px}
+  .mine{gap:6px;font-size:12.5px;margin-top:8px}
+  .mine .hint{display:none}
+  .chip{padding:2px 7px;font-size:12px}
+  .tools{gap:10px;padding:8px 12px}
+  .search{max-width:none}
+  main{padding:12px 12px 50px}
+  .grid{gap:12px}
+}
+
+.ver{font-size:11px;font-weight:600;color:#fff;background:var(--red);padding:1px 5px;
+  border-radius:2px;margin-left:6px;vertical-align:3px;letter-spacing:0}
+.mine{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.mine b{color:var(--ink);font-weight:600}
+.chip{border:1px solid var(--line);background:var(--card);padding:3px 9px;border-radius:2px;
+  font-size:12.5px;color:var(--ink);display:inline-flex;align-items:center;gap:6px}
+.chip em{font-style:normal;color:var(--mute);font-size:11px}
+.chip-x{cursor:pointer;color:#B9B4A8;font-size:12px;line-height:1}
+.chip-x:hover{color:var(--red)}
+.linkbtn{border:none;background:none;color:var(--red);font-size:12.5px;padding:2px 4px;text-decoration:underline;text-underline-offset:3px}
+
+/* 首次引导 */
+.setup{position:fixed;inset:0;z-index:60;background:rgba(26,26,24,.42);
+  display:flex;align-items:center;justify-content:center;padding:24px}
+.setup.hide{display:none}
+.setup-box{background:var(--card);width:min(860px,100%);max-height:88vh;overflow:auto;
+  border-radius:3px;padding:26px 26px 20px;box-shadow:0 18px 50px rgba(0,0,0,.18)}
+.setup-h{font-size:22px;font-weight:700;letter-spacing:.5px}
+.setup-sub{color:var(--mute);font-size:13px;margin-top:8px;line-height:1.7;max-width:620px}
+.th-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:18px}
+.th{border:1px solid var(--line);border-radius:2px;padding:11px 12px;cursor:pointer;
+  background:#FBFAF8;display:flex;flex-direction:column;gap:4px;transition:.14s}
+.th:hover{border-color:#C9C4B8}
+.th.on{border-color:var(--red);background:#FDF7F5;box-shadow:inset 0 0 0 1px var(--red)}
+.th-name{font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:6px}
+.th.on .th-name::after{content:"已选";font-size:10px;color:#fff;background:var(--red);
+  padding:0 4px;border-radius:2px;font-weight:500}
+.th-tag{font-size:12px;color:var(--mute)}
+.th-n{font-size:11px;color:#A8A49A}
+.setup-f{display:flex;align-items:center;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+
+/* 设置抽屉 */
+.drawer-mask{position:fixed;inset:0;background:rgba(26,26,24,.32);z-index:55;display:none}
+.drawer-mask.on{display:block}
+.drawer{position:fixed;top:0;right:0;height:100%;width:min(420px,92vw);background:var(--card);
+  z-index:56;transform:translateX(102%);transition:.24s;display:flex;flex-direction:column;
+  box-shadow:-8px 0 30px rgba(0,0,0,.12)}
+.drawer.on{transform:none}
+.dr-h{padding:16px 20px;border-bottom:1px solid var(--line);font-weight:700;font-size:16px}
+.dr-body{padding:16px 20px;overflow:auto;flex:1}
+.dr-sec{font-size:12px;color:var(--mute);margin:18px 0 8px;letter-spacing:.5px}
+.dr-sec:first-child{margin-top:0}
+.th-grid.small{grid-template-columns:1fr 1fr;gap:8px;margin-top:0}
+.th-grid.small .th{padding:8px 10px}
+.th-grid.small .th-name{font-size:13.5px}
+.th-grid.small .th-tag{font-size:11px}
+.th-grid.small .th-n{display:none}
+.seg{display:flex;border:1px solid var(--line);border-radius:2px;overflow:hidden}
+.seg button{flex:1;border:none;background:var(--card);padding:7px 0;font-size:13px;color:var(--mute);
+  border-right:1px solid var(--line)}
+.seg button:last-child{border-right:none}
+.seg button.on{background:var(--ink);color:#fff}
+.cus-add{display:flex;gap:6px}
+.cus-add input{flex:1;min-width:0;border:1px solid var(--line);padding:6px 9px;font-size:13px;border-radius:2px}
+.cus-add input:focus{outline:none;border-color:var(--ink)}
+.cus-add select{border:1px solid var(--line);padding:6px;font-size:13px;border-radius:2px;background:#fff}
+.cus-list{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.cus-item{border:1px solid var(--line);border-radius:2px;padding:2px 6px;font-size:12px;
+  display:inline-flex;gap:6px;align-items:center;background:#FBFAF8}
+.cus-item span{color:var(--mute);font-size:11px}
+.cus-item i{font-style:normal;cursor:pointer;color:#B9B4A8}
+.cus-item i:hover{color:var(--red)}
+.dr-f{padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.dr-f .spacer{flex:1}
+@media (max-width:760px){
+  .setup-box{padding:20px}
+  .setup-h{font-size:19px}
+  .th-grid{grid-template-columns:1fr 1fr}
+  .th-tag{display:none}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="top">
+    <div class="brand">热榜<em>台</em><span class="ver">2.0</span></div>
+    <div class="sub" id="stamp">正在读取…</div>
+    <div class="auto" id="auto"></div>
+    <div class="spacer"></div>
+    <button class="btn" id="btnRefresh">刷新</button>
+    <button class="btn primary" id="btnCopyAll">复制今日选题</button>
+  </div>
+  <div class="mine" id="mine"></div>
+  <nav class="tabs" id="tabs"></nav>
+</header>
+
+<div class="tools">
+  <input class="search" id="q" type="search" placeholder="搜索标题关键词，按 / 聚焦">
+  <label class="chk" id="lblOnly"><input type="checkbox" id="onlyW"> 只看能写的</label>
+  <label class="chk" id="lblBlock"><input type="checkbox" id="showBlocked"> 显示敏感条目</label>
+</div>
+
+<main id="main"></main>
+
+<div class="setup hide" id="setup">
+  <div class="setup-box">
+    <div class="setup-h">先选你要写的领域</div>
+    <div class="setup-sub">选几个都行。打分只用你选的这几个主题的词表，别人的领域不会影响你。<br>选完随时能在右上角改，偏好存在你自己的浏览器里，不上传。</div>
+    <div class="th-grid" id="thGrid"></div>
+    <div class="setup-f">
+      <button class="btn" id="setupAll">全选</button>
+      <button class="btn" id="setupNone">全不选</button>
+      <div class="spacer" style="flex:1"></div>
+      <button class="btn primary" id="setupDone">就用这些</button>
+    </div>
+  </div>
+</div>
+
+<div class="drawer-mask" id="drawerMask"></div>
+<aside class="drawer" id="drawer">
+  <div class="dr-h">偏好设置</div>
+  <div class="dr-body">
+    <div class="dr-sec">我的领域（可多选）</div>
+    <div class="th-grid small" id="thGrid2"></div>
+    <div class="dr-sec">严格程度</div>
+    <div class="seg" id="segStrict">
+      <button data-v="0">宽松</button><button data-v="1">标准</button><button data-v="2">严格</button>
+    </div>
+    <div class="dr-sec">自定义关键词</div>
+    <div class="cus-add">
+      <input id="cusW" placeholder="比如 比亚迪、房贷、预制菜">
+      <select id="cusV">
+        <option value="6">+6 强</option>
+        <option value="5" selected>+5</option>
+        <option value="3">+3</option>
+        <option value="-4">-4 压掉</option>
+      </select>
+      <button class="btn" id="cusAdd">加</button>
+    </div>
+    <div class="cus-list" id="cusList"></div>
+  </div>
+  <div class="dr-f">
+    <button class="btn" id="drReset">恢复默认</button>
+    <div class="spacer"></div>
+    <button class="btn primary" id="drDone">完成</button>
+  </div>
+</aside>
+<div class="toast" id="toast"></div>
+
+<script>
+const SRC_ORDER = ['weibo','baidu','zhihu','douyin','toutiao','thepaper','bilibili','douban'];
+const SRC_NAME = {weibo:'微博', baidu:'百度', zhihu:'知乎', douyin:'抖音',
+                  toutiao:'头条', thepaper:'澎湃', bilibili:'B站', douban:'豆瓣'};
+
+// 浏览器直连源：用访问者自己的网络去抓，打开页面就是新的。
+// 这些接口允许跨域，所以线上版不依赖服务器也能实时。
+const DIRECT_SRC = {
+  weibo:    'https://60s.viki.moe/v2/weibo',
+  baidu:    'https://60s.viki.moe/v2/baidu/hot',
+  zhihu:    'https://60s.viki.moe/v2/zhihu',
+  douyin:   'https://60s.viki.moe/v2/douyin',
+  toutiao:  'https://60s.viki.moe/v2/toutiao',
+  bilibili: 'https://60s.viki.moe/v2/bili',
+};
+const RELOAD_MS = 10 * 60 * 1000;   // 十分钟自动刷一次
+let DICT = null;
+let nextReload = 0;
+const state = {
+  src: 'all',
+  data: null,
+  all: null,       // 全部源的一次抓取结果
+  snapshot: null,  // 静态快照（在线演示版用）
+  mode: 'live',    // live = 本地服务；snapshot = 静态快照
+  q: '',
+  onlyW: false,
+  showBlocked: false,
+  loading: false,
+};
+const $ = (s) => document.querySelector(s);
+
+// 支持用网址参数直达某种视图，方便收藏
+(function(){
+  const p = new URLSearchParams(location.search);
+  if (p.get('only') === '1') state.onlyW = true;
+  if (p.get('q')) state.q = p.get('q');
+})();
+
+function fmtAgo(ts){
+  const d = Math.floor(Date.now()/1000 - ts);
+  if (d < 60) return '刚刚';
+  if (d < 3600) return Math.floor(d/60) + ' 分钟前';
+  return Math.floor(d/3600) + ' 小时前';
+}
+function esc(s){
+  return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(window.__tt);
+  window.__tt = setTimeout(()=>t.classList.remove('show'), 1500);
+}
+function copyText(s){
+  const done = () => toast('已复制');
+  if (navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(s).then(done).catch(()=>fallback(s));
+  } else fallback(s);
+  function fallback(t){
+    const ta = document.createElement('textarea');
+    ta.value = t; ta.style.position='fixed'; ta.style.left='-9999px';
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); done(); }catch(e){ toast('复制失败'); }
+    document.body.removeChild(ta);
+  }
+}
+
+// 本地服务地址。页面在线上时也去试它，本机开着启动.bat 就是实时的
+const LOCAL_API = 'http://127.0.0.1:8766/api/hot?src=all';
+const LOCAL_TIMEOUT = 3000;
+
+function timeout(ms){
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), ms);
+  return {signal: c.signal, done: () => clearTimeout(t)};
+}
+
+async function fetchLocal(){
+  const tk = timeout(LOCAL_TIMEOUT);
+  try{
+    const r = await fetch(LOCAL_API, {cache:'no-store', signal: tk.signal});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (!j || typeof j !== 'object' || !Object.keys(j).length) throw new Error('空数据');
+    return j;
+  } finally { tk.done(); }
+}
+
+// 快照带时间戳参数，绕过 Pages 的 CDN 缓存，保证点刷新拿到的是新文件
+async function fetchSnapshot(bust){
+  const r = await fetch('snapshot2.json' + (bust ? '?t=' + Date.now() : ''), {cache:'no-store'});
+  if (!r.ok) throw new Error('没有找到快照文件');
+  return await r.json();
+}
+
+// ---------------- 主题系统 ----------------
+// 每个人的领域不一样，所以打分不写死在代码里，读 themes.json。
+// 用户勾了哪几个主题，就只用那几个主题的词表打分，保存在 localStorage。
+const PREF_KEY = 'hotboard2.pref';
+const THR = [[2, 4], [3, 6], [5, 9]];   // 宽松 / 标准 / 严格
+let THEMES = null;     // themes.json
+let HARD_FILTER = [];  // filter.txt 里扣掉软线之后的部分
+let PREF = { themes: [], custom: [], strict: 1 };
+
+function loadPref(){
+  let p = null;
+  try{ p = JSON.parse(localStorage.getItem(PREF_KEY) || 'null'); }catch(e){ p = null; }
+  if (!p || !Array.isArray(p.themes)) p = { themes: [], custom: [], strict: 1 };
+  if (!Array.isArray(p.custom)) p.custom = [];
+  if (typeof p.strict !== 'number') p.strict = 1;
+  PREF = p;
+}
+function savePref(){
+  try{ localStorage.setItem(PREF_KEY, JSON.stringify(PREF)); }catch(e){}
+}
+function thresholds(){
+  const t = THR[PREF.strict] || THR[1];
+  return {write: t[0], strong: t[1]};
+}
+
+async function loadThemes(){
+  if (THEMES) return THEMES;
+  const r = await fetch('themes.json', {cache:'no-store'});
+  if (!r.ok) throw new Error('缺少 themes.json');
+  THEMES = await r.json();
+  // 红线词：filter.txt 为主，扣掉允许在特定主题下放行的软线
+  const softWords = new Set((THEMES.soft_filter || []).map(x => x.w));
+  try{
+    const rf = await fetch('filter.txt', {cache:'no-store'});
+    const txt = rf.ok ? await rf.text() : '';
+    HARD_FILTER = txt.split(/\r?\n/)
+      .map(x => x.trim())
+      .filter(x => x && !x.startsWith('#') && !softWords.has(x));
+  }catch(e){ HARD_FILTER = []; }
+  return THEMES;
+}
+
+// 打分：命中的主题词累加，跨主题再加权，红线命中直接隐藏
+function judge(title){
+  const sel = new Set(PREF.themes);
+  const words = [];
+  const themeNames = new Set();
+  if (THEMES){
+    for (const [w, wt] of (THEMES.noise || [])){
+      if (title.includes(w)) words.push([w, wt]);
+    }
+    for (const t of (THEMES.themes || [])){
+      if (!sel.has(t.id)) continue;
+      for (const [w, wt] of t.words){
+        if (title.includes(w)){ words.push([w, wt]); themeNames.add(t.name); }
+      }
+    }
+  }
+  for (const [w, wt] of (PREF.custom || [])){
+    if (w && title.includes(w)) words.push([w, wt]);
+  }
+
+  const seen = new Set();
+  const hits = [];
+  let score = 0;
+  for (const [w, wt] of words){
+    if (seen.has(w)) continue;
+    seen.add(w); hits.push(w); score += wt;
+  }
+  // 同一件事同时命中两个主题，说明跨圈层，值得优先写
+  if (themeNames.size >= 2) score += 2;
+  if (themeNames.size >= 3) score += 3;
+
+  let blocked = false;
+  for (const w of HARD_FILTER){
+    if (w && title.includes(w)){ blocked = true; break; }
+  }
+  if (!blocked && THEMES){
+    for (const sf of (THEMES.soft_filter || [])){
+      if (title.includes(sf.w) && !sf.allow.some(id => sel.has(id))){
+        blocked = true; break;
+      }
+    }
+  }
+  return {score, hits, blocked, themes: Array.from(themeNames)};
+}
+
+// 偏好变了要重算全部数据，不然分数还是旧的
+function rescoreAll(all){
+  for (const k in all){
+    const o = all[k];
+    if (!o || !Array.isArray(o.items)) continue;
+    for (const it of o.items){
+      const v = judge(it.title);
+      it.score = v.score;
+      it.hits = v.hits;
+      it._themes = v.themes;
+      it.blocked = v.blocked || !!it._force_block;
+    }
+  }
+}
+
+function fmtHot(n){
+  n = Number(n);
+  if (!n || isNaN(n)) return '';
+  if (n >= 1e8) return (n / 1e8).toFixed(1) + '亿';
+  if (n >= 1e4) return (n / 1e4).toFixed(1) + '万';
+  return String(n);
+}
+
+async function fetchDirectOne(k){
+  const tk = timeout(9000);
+  try{
+    const r = await fetch(DIRECT_SRC[k], {cache:'no-store', signal: tk.signal});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    let arr = j && j.data;
+    if (arr && !Array.isArray(arr) && Array.isArray(arr.data)) arr = arr.data;
+    if (!Array.isArray(arr)) throw new Error('结构不符');
+    const items = [];
+    arr.forEach((x, i) => {
+      const t = (x.title || x.name || '').trim();
+      if (!t) return;
+      const v = judge(t);
+      items.push({
+        rank: i + 1,
+        title: t,
+        hot: fmtHot(x.hot_value || x.hot || x.hotValue),
+        url: x.link || x.url || '',
+        score: v.score,
+        hits: v.hits,
+        blocked: v.blocked,
+      });
+    });
+    if (!items.length) throw new Error('空列表');
+    return {src: k, name: SRC_NAME[k] || k, ts: Math.floor(Date.now()/1000), items};
+  } finally { tk.done(); }
+}
+
+async function fetchDirect(){
+  await loadThemes();
+  const keys = Object.keys(DIRECT_SRC);
+  const res = await Promise.allSettled(keys.map(k => fetchDirectOne(k)));
+  const out = {};
+  let ok = 0;
+  res.forEach((r, i) => {
+    if (r.status === 'fulfilled' && r.value.items.length){
+      out[keys[i]] = r.value;
+      ok++;
+    }
+  });
+  if (!ok) throw new Error('直连源全部失败');
+  return out;
+}
+
+// 直连只覆盖六个源，缺的（澎湃、豆瓣）从快照里补，不整页丢掉
+async function fillMissing(all){
+  const miss = SRC_ORDER.filter(k => !all[k] || !all[k].items || !all[k].items.length);
+  if (!miss.length) return;
+  try{
+    const snap = await fetchSnapshot(true);
+    for (const k of miss){
+      if (snap[k] && snap[k].items && snap[k].items.length) all[k] = snap[k];
+    }
+  }catch(e){}
+}
+
+function stampText(){
+  const pool = state.all || {};
+  const ts = Object.values(pool).map(x => (x && x.ts) || 0).filter(Boolean).sort().pop();
+  const ago = ts ? fmtAgo(ts) : '';
+  if (state.mode === 'live')   return ts ? ('本机服务 · ' + ago + '抓取') : '本机服务';
+  if (state.mode === 'direct') return ts ? ('你的网络直连 · ' + ago + '抓取') : '你的网络直连';
+  if (!ts) return '没有数据，点刷新重试';
+  return '快照 · ' + ago + '更新';
+}
+
+function applySource(){
+  const all = state.all || {};
+  if (THEMES) rescoreAll(all);
+  state.data = state.src === 'all'
+    ? all
+    : (all[state.src] || {name: state.src, items: [], error: '这个源这次没抓到数据'});
+  $('#stamp').textContent = stampText();
+  renderTabs();
+  render();
+}
+
+async function load(){
+  if (state.loading) return;
+  state.loading = true;
+  $('#btnRefresh').disabled = true;
+  $('#stamp').textContent = '正在抓取…';
+  main_skeleton();
+  try{
+    await loadThemes();
+    let ok = false;
+    // 1) 本机开着启动.bat，用本机服务，八源齐、可翻页
+    try{
+      state.all = await fetchLocal();
+      state.mode = 'live';
+      ok = true;
+    }catch(e1){}
+    // 2) 没有本机服务，就用访问者自己的网络直接抓
+    if (!ok){
+      try{
+        state.all = await fetchDirect();
+        state.mode = 'direct';
+        await fillMissing(state.all);
+        ok = true;
+      }catch(e2){}
+    }
+    // 3) 网络也不通，退回仓库里的快照
+    if (!ok){
+      state.all = await fetchSnapshot(true);
+      state.mode = 'snapshot';
+    }
+    applySource();
+    nextReload = Date.now() + RELOAD_MS;
+  }catch(e){
+    $('#stamp').textContent = '读取失败';
+    $('#main').innerHTML = '<div class="err-box">读取失败：' + esc(e.message) +
+      '<br>点右上角刷新重试。要是断网了，先连上再刷。</div>';
+  }finally{
+    state.loading = false;
+    $('#btnRefresh').disabled = false;
+  }
+}
+
+function main_skeleton(){
+  $('#main').innerHTML = '<div class="grid">' +
+    Array(3).fill('<div class="card"><div class="skel"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>').join('') +
+    '</div>';
+}
+
+function visibleItems(srcObjObj){
+  // 返回 {items, hidden, blockedItems}
+  const out = [];
+  let hidden = 0, blockedItems = [];
+  for (const it of (srcObjObj.items || [])){
+    if (state.q && !it.title.includes(state.q)) continue;
+    if (it.blocked){
+      if (!state.showBlocked){ hidden++; blockedItems.push(it); continue; }
+      blockedItems.push(it);
+    }
+    if (state.onlyW && (it.score || 0) < thresholds().write) continue;
+    out.push(it);
+  }
+  return {items: out, hidden, blockedItems};
+}
+
+function rowHTML(it, idx, showSrc){
+  const cls = idx === 0 ? 'top' : idx === 1 ? 'top2' : idx === 2 ? 'top3' : '';
+  const score = it.score || 0;
+  let badge = '';
+  const T = thresholds();
+  if (score >= T.strong) badge = '<span class="tag strong">强推</span>';
+  else if (score >= T.write) badge = '<span class="tag hit">能写</span>';
+  if (it.blocked) badge = '<span class="tag warn">敏感</span>' + badge;
+  const hits = (it.hits && it.hits.length) ? '<span class="tag hit">' + esc(it.hits.slice(0,3).join(' · ')) + '</span>' : '';
+  const themeTag = (it._themes && it._themes.length > 1) ? '<span class="tag hit">跨' + it._themes.length + '个主题</span>' : '';
+  const srcTag = showSrc && it._src ? '<span class="tag">' + esc(it._src) + '</span>' : '';
+  const label = it.label ? '<span class="tag">' + esc(it.label) + '</span>' : '';
+  const hot = it.hot ? '<span class="hot">' + esc(it.hot) + '</span>' : '';
+  return '<li class="row">' +
+    '<span class="rank ' + cls + '">' + (idx + 1) + '</span>' +
+    '<div class="body">' +
+      '<a class="title" href="' + esc(it.url || '#') + '" target="_blank" rel="noreferrer">' + esc(it.title) + '</a>' +
+      '<div class="meta">' + hot + label + srcTag + badge + hits + themeTag + '</div>' +
+    '</div>' +
+    '<button class="copy" data-t="' + esc(it.title) + '">复制</button>' +
+  '</li>';
+}
+
+function render(){
+  const data = state.data;
+  if (!data) return;
+  const main = $('#main');
+
+  // 选题模式：跨源合并，按得分排序
+  if (state.src === 'all' && state.onlyW){
+    const pool = [];
+    for (const k of SRC_ORDER){
+      const obj = data[k];
+      if (!obj || obj.error) continue;
+      (obj.items || []).forEach(it => {
+        if (it.blocked && !state.showBlocked) return;
+        if (state.q && !it.title.includes(state.q)) return;
+        if ((it.score || 0) < thresholds().write) return;
+        it._src = obj.name;
+        pool.push(it);
+      });
+    }
+    pool.sort((a, b) => (b.score || 0) - (a.score || 0));
+    const list = pool.length
+      ? '<ol class="list">' + pool.map((it, i) => rowHTML(it, i, true)).join('') + '</ol>'
+      : '<div class="empty">今天各平台还没有评分达标的民生题，换个关键词试试</div>';
+    main.innerHTML = '<div class="bar" style="max-width:1000px;margin:0 auto 14px">选题模式 · 共 <b>' + pool.length + '</b> 条能写的，按相关度排</div>' +
+      '<div class="card" style="max-width:1000px;margin:0 auto"><div class="card-h"><span class="dot"></span><span class="name">今日可写</span><span class="cnt">' + pool.length + ' 条</span></div>' + list + '</div>';
+    bindCopy();
+    return;
+  }
+
+  if (state.src === 'all'){
+    const cols = [];
+    for (const k of SRC_ORDER){
+      const obj = data[k];
+      if (!obj) continue;
+      const srcName = obj.name || k;
+      if (obj.error){
+        cols.push('<div class="card"><div class="card-h"><span class="dot err"></span><span class="name">' + esc(srcName) + '</span><span class="cnt">抓取失败</span></div><div class="err-box">' + esc(obj.error) + '</div></div>');
+        continue;
+      }
+      const {items, hidden} = visibleItems(obj);
+      items.forEach(it => it._src = srcName);
+      const list = items.length
+        ? '<ol class="list">' + items.map((it, i) => rowHTML(it, i, false)).join('') + '</ol>'
+        : '<div class="empty">没有符合条件的内容</div>';
+      const note = hidden > 0 ? '<div class="hidden-note">已隐藏 <b>' + hidden + '</b> 条敏感内容</div>' : '';
+      cols.push('<div class="card">' +
+        '<div class="card-h"><span class="dot"></span><span class="name">' + esc(srcName) + '</span>' +
+        '<span class="cnt">' + items.length + ' 条</span></div>' + list + note + '</div>');
+    }
+    if (!cols.length) cols.push('<div class="empty">暂无数据</div>');
+    main.innerHTML = '<div class="bar">共 <b>' + (state.onlyW ? '选题模式' : '全部') + '</b> · 点击标题跳原页，悬停可复制</div><div class="grid">' + cols.join('') + '</div>';
+    bindCopy();
+    return;
+  }
+
+  const obj = data;
+  if (obj.error){
+    main.innerHTML = '<div class="err-box">' + esc(obj.name) + ' 抓取失败：' + esc(obj.error) + '</div>';
+    return;
+  }
+  let all = (obj.items || []).map(it => { it._src = obj.name; return it; });
+  const {items, hidden} = visibleItems(obj);
+  if (state.onlyW) items.sort((a,b) => (b.score||0) - (a.score||0));
+  const list = items.length
+    ? '<ol class="list">' + items.map((it, i) => rowHTML(it, i, false)).join('') + '</ol>'
+    : '<div class="empty">没有符合条件的内容</div>';
+  const note = hidden > 0 ? '<div class="hidden-note">已隐藏 <b>' + hidden + '</b> 条敏感内容</div>' : '';
+  main.innerHTML = '<div class="bar">' + esc(obj.name) + ' · <b>' + items.length + '</b> 条' + (state.q ? ' · 搜索「' + esc(state.q) + '」' : '') + '</div>' +
+    '<div class="card" style="max-width:1000px;margin:0 auto"><div class="card-h"><span class="dot"></span><span class="name">' + esc(obj.name) + '</span><span class="cnt">' + items.length + ' 条</span></div>' + list + note + '</div>';
+  bindCopy();
+}
+
+function bindCopy(){
+  document.querySelectorAll('.copy').forEach(b => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      copyText(b.dataset.t);
+      b.classList.add('done');
+      b.textContent = '已复制';
+      setTimeout(()=>{ b.classList.remove('done'); b.textContent = '复制'; }, 1200);
+    };
+  });
+}
+
+function renderTabs(){
+  const tabs = [{k:'all', name:'全部'}].concat(SRC_ORDER.map(k => ({k, name: (state.data && state.data[k] && state.data[k].name) || k})));
+  $('#tabs').innerHTML = tabs.map(t => {
+    let n = '';
+    if (state.all && t.k !== 'all' && state.all[t.k] && state.all[t.k].items){
+      const c = state.all[t.k].items.filter(x => !x.blocked).length;
+      n = '<span class="n">' + c + '</span>';
+    }
+    return '<button class="tab ' + (state.src === t.k ? 'on' : '') + '" data-k="' + t.k + '">' + esc(t.name) + n + '</button>';
+  }).join('');
+  document.querySelectorAll('.tab').forEach(b => {
+    b.onclick = () => {
+      state.src = b.dataset.k;
+      applySource();
+    };
+  });
+}
+
+// 事件绑定
+$('#btnRefresh').onclick = load;
+
+// ---------------- 偏好界面 ----------------
+function themeById(id){
+  return ((THEMES && THEMES.themes) || []).find(t => t.id === id);
+}
+function isSel(id){ return PREF.themes.indexOf(id) >= 0; }
+
+function themeCardHTML(t){
+  return '<div class="th ' + (isSel(t.id) ? 'on' : '') + '" data-id="' + t.id + '">' +
+    '<div class="th-name">' + esc(t.name) + '</div>' +
+    '<div class="th-tag">' + esc(t.tag || '') + '</div>' +
+    '<div class="th-n">' + t.words.length + ' 个词</div>' +
+  '</div>';
+}
+function renderThemeGrid(sel){
+  if (!THEMES) return;
+  const el = document.querySelector(sel);
+  if (!el) return;
+  el.innerHTML = THEMES.themes.map(themeCardHTML).join('');
+}
+
+function refreshAll(){
+  if (state.all){ rescoreAll(state.all); applySource(); }
+}
+
+function toggleTheme(id){
+  const i = PREF.themes.indexOf(id);
+  if (i >= 0) PREF.themes.splice(i, 1); else PREF.themes.push(id);
+  savePref();
+  renderThemeGrid('#thGrid');
+  renderThemeGrid('#thGrid2');
+  renderMine();
+  refreshAll();
+}
+
+function renderMine(){
+  const box = $('#mine');
+  if (!box) return;
+  if (!THEMES){ box.innerHTML = ''; return; }
+  const names = PREF.themes.map(themeById).filter(Boolean);
+  const list = names.length
+    ? names.map(t => '<span class="chip">' + esc(t.name) +
+        '<i class="chip-x" data-id="' + t.id + '">×</i></span>').join('')
+    : '<span style="color:#B33A2B">还没选领域</span>';
+  box.innerHTML = '<b>我的领域</b>' + list +
+    '<button class="linkbtn" id="btnPref">调整</button>' +
+    '<span class="hint" style="margin-left:auto;color:#A8A49A;font-size:12px">按这些主题打分 · ' +
+      (THR[PREF.strict] ? ['宽松','标准','严格'][PREF.strict] : '标准') + '</span>';
+  box.querySelectorAll('.chip-x').forEach(x => x.onclick = (e) => {
+    e.stopPropagation(); toggleTheme(x.dataset.id);
+  });
+  const bp = $('#btnPref');
+  if (bp) bp.onclick = openDrawer;
+}
+
+function openSetup(){ $('#setup').classList.remove('hide'); renderThemeGrid('#thGrid'); }
+function closeSetup(){ $('#setup').classList.add('hide'); }
+function openDrawer(){
+  renderThemeGrid('#thGrid2'); renderStrict(); renderCustom();
+  $('#drawer').classList.add('on'); $('#drawerMask').classList.add('on');
+}
+function closeDrawer(){
+  $('#drawer').classList.remove('on'); $('#drawerMask').classList.remove('on');
+}
+
+function renderStrict(){
+  document.querySelectorAll('#segStrict button').forEach(b => {
+    b.classList.toggle('on', Number(b.dataset.v) === PREF.strict);
+  });
+}
+
+function renderCustom(){
+  const box = $('#cusList');
+  if (!box) return;
+  if (!PREF.custom.length){
+    box.innerHTML = '<span style="color:#A8A49A;font-size:12px">还没有。加上你自己的行话，打分更准。</span>';
+    return;
+  }
+  box.innerHTML = PREF.custom.map((it, i) =>
+    '<span class="cus-item">' + esc(it[0]) + '<span>' + (it[1] > 0 ? '+' : '') + it[1] +
+    '</span><i data-i="' + i + '">×</i></span>').join('');
+  box.querySelectorAll('i').forEach(x => x.onclick = () => {
+    PREF.custom.splice(Number(x.dataset.i), 1);
+    savePref(); renderCustom(); refreshAll();
+  });
+}
+
+function bindPrefUI(){
+  renderThemeGrid('#thGrid');
+  renderThemeGrid('#thGrid2');
+  renderStrict();
+  renderCustom();
+
+  $('#setupDone').onclick = () => { closeSetup(); renderMine(); refreshAll(); };
+  $('#setupAll').onclick = () => {
+    PREF.themes = THEMES.themes.map(t => t.id);
+    savePref(); renderThemeGrid('#thGrid'); renderMine(); refreshAll();
+  };
+  $('#setupNone').onclick = () => {
+    PREF.themes = [];
+    savePref(); renderThemeGrid('#thGrid'); renderMine(); refreshAll();
+  };
+  ['#thGrid', '#thGrid2'].forEach(sel => {
+    const el = document.querySelector(sel);
+    if (el) el.onclick = (e) => {
+      const c = e.target.closest('.th');
+      if (c) toggleTheme(c.dataset.id);
+    };
+  });
+  $('#drawerMask').onclick = closeDrawer;
+  $('#drDone').onclick = closeDrawer;
+  $('#drReset').onclick = () => {
+    PREF = { themes: [], custom: [], strict: 1 };
+    savePref(); renderThemeGrid('#thGrid2'); renderStrict(); renderCustom();
+    renderMine(); openSetup();
+  };
+  $('#segStrict').onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    PREF.strict = Number(b.dataset.v);
+    savePref(); renderStrict(); renderMine(); refreshAll();
+  };
+  $('#cusAdd').onclick = () => {
+    const w = ($('#cusW').value || '').trim();
+    const v = Number($('#cusV').value) || 5;
+    if (!w) return;
+    if (PREF.custom.some(it => it[0] === w)) { toast('这个词已经加过了'); return; }
+    PREF.custom.push([w, v]);
+    $('#cusW').value = '';
+    savePref(); renderCustom(); refreshAll();
+  };
+  $('#cusW').onkeydown = (e) => { if (e.key === 'Enter') $('#cusAdd').click(); };
+}
+
+// 十分钟自动刷一次，右上角显示倒计时
+nextReload = Date.now() + RELOAD_MS;
+setInterval(() => {
+  const left = Math.max(0, nextReload - Date.now());
+  const m = Math.floor(left / 60000);
+  const sec = Math.floor((left % 60000) / 1000);
+  const el = $('#auto');
+  if (el) el.textContent = state.loading ? '正在刷新…'
+    : (m + ':' + String(sec).padStart(2, '0') + ' 后自动刷新');
+  if (left <= 0 && !state.loading) load();
+}, 1000);
+$('#q').oninput = (e) => { state.q = e.target.value.trim(); render(); };
+$('#onlyW').onchange = (e) => {
+  state.onlyW = e.target.checked;
+  $('#lblOnly').classList.toggle('on', state.onlyW);
+  render();
+};
+$('#showBlocked').onchange = (e) => {
+  state.showBlocked = e.target.checked;
+  render();
+};
+$('#btnCopyAll').onclick = () => {
+  const data = state.data;
+  if (!data) return;
+  const pool = [];
+  const objs = state.src === 'all' ? SRC_ORDER.map(k => data[k]).filter(Boolean) : [data];
+  objs.forEach(o => (o.items || []).forEach(it => {
+    if (it.blocked) return;
+    if ((it.score || 0) >= thresholds().write) pool.push(it);
+  }));
+  pool.sort((a,b) => (b.score||0) - (a.score||0));
+  if (!pool.length){ toast('当前没有评分达标的选题'); return; }
+  const lines = pool.slice(0, 20).map((it, i) =>
+    (i+1) + '. ' + it.title + '（' + (it._src || '') + '｜得分 ' + it.score + (it.hits.length ? '｜' + it.hits.join('、') : '') + '）'
+  );
+  copyText(lines.join('\n'));
+};
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === '/' && document.activeElement.tagName !== 'INPUT'){
+    e.preventDefault(); $('#q').focus();
+  }
+  if (e.key === 'Escape'){
+    $('#q').value = ''; state.q = ''; render(); $('#q').blur();
+  }
+});
+
+$('#onlyW').checked = state.onlyW;
+$('#lblOnly').classList.toggle('on', state.onlyW);
+if (state.q) $('#q').value = state.q;
+
+loadPref();
+(async function boot(){
+  try{ await loadThemes(); }catch(e){}
+  // 支持用网址参数直接带上领域，方便分享给别人
+  // 例：?t=minsheng,junshi&only=1
+  const qp = new URLSearchParams(location.search);
+  if (THEMES && qp.get('t')){
+    const ids = qp.get('t').split(',').map(x => x.trim()).filter(Boolean);
+    PREF.themes = ids.filter(id => THEMES.themes.some(t => t.id === id));
+    savePref();
+  }
+  bindPrefUI();
+  renderMine();
+  if (THEMES && !PREF.themes.length) openSetup();
+  if (qp.get('pref') === '1') openDrawer();
+  renderTabs();
+  load();
+})();
+</script>
+</body>
+</html>
