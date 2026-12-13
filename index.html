@@ -295,6 +295,12 @@ const DIRECT_SRC = {
   toutiao:  'https://60s.viki.moe/v2/toutiao',
   bilibili: 'https://60s.viki.moe/v2/bili',
 };
+// 主源偶发限流时用的备用接口（同一份榜单的另一个镜像）
+const BACKUP_SRC = {
+  weibo: 'https://api.codelife.cc/api/top/list?lang=cn&id=KqndgxeLl9',
+  zhihu: 'https://api.codelife.cc/api/top/list?lang=cn&id=mproPpoq6O',
+  baidu: 'https://api.codelife.cc/api/top/list?lang=cn&id=Jb0vmloB1G',
+};
 const RELOAD_MS = 10 * 60 * 1000;   // 十分钟自动刷一次
 let DICT = null;
 let nextReload = 0;
@@ -486,48 +492,68 @@ function fmtHot(n){
   return String(n);
 }
 
-async function fetchDirectOne(k){
-  const tk = timeout(9000);
-  try{
-    const r = await fetch(DIRECT_SRC[k], {cache:'no-store', signal: tk.signal});
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const j = await r.json();
-    let arr = j && j.data;
-    if (arr && !Array.isArray(arr) && Array.isArray(arr.data)) arr = arr.data;
-    if (!Array.isArray(arr)) throw new Error('结构不符');
-    const items = [];
-    arr.forEach((x, i) => {
-      const t = (x.title || x.name || '').trim();
-      if (!t) return;
-      const v = judge(t);
-      items.push({
-        rank: i + 1,
-        title: t,
-        hot: fmtHot(x.hot_value || x.hot || x.hotValue),
-        url: x.link || x.url || '',
-        score: v.score,
-        hits: v.hits,
-        blocked: v.blocked,
+function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+async function fetchDirectOne(k, url, retry){
+  const target = url || DIRECT_SRC[k];
+  const tries = retry ? 2 : 1;
+  let lastErr = null;
+  for (let n = 0; n < tries; n++){
+    const tk = timeout(9000);
+    try{
+      const r = await fetch(target, {cache:'no-store', signal: tk.signal});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      let arr = j && j.data;
+      if (arr && !Array.isArray(arr) && Array.isArray(arr.data)) arr = arr.data;
+      if (!Array.isArray(arr)) throw new Error('结构不符');
+      const items = [];
+      arr.forEach((x, i) => {
+        const t = (x.title || x.name || '').trim();
+        if (!t) return;
+        const v = judge(t);
+        items.push({
+          rank: i + 1,
+          title: t,
+          hot: fmtHot(x.hot_value || x.hot || x.hotValue),
+          url: x.link || x.url || '',
+          score: v.score,
+          hits: v.hits,
+          blocked: v.blocked,
+        });
       });
-    });
-    if (!items.length) throw new Error('空列表');
-    return {src: k, name: SRC_NAME[k] || k, ts: Math.floor(Date.now()/1000), items};
-  } finally { tk.done(); }
+      if (!items.length) throw new Error('空列表');
+      return {src: k, name: SRC_NAME[k] || k, ts: Math.floor(Date.now()/1000), items};
+    }catch(e){
+      lastErr = e;
+      if (n < tries - 1) await sleep(700);
+    }finally{ tk.done(); }
+  }
+  throw lastErr || new Error('抓取失败');
 }
 
 async function fetchDirect(){
   await loadThemes();
   const keys = Object.keys(DIRECT_SRC);
-  const res = await Promise.allSettled(keys.map(k => fetchDirectOne(k)));
   const out = {};
-  let ok = 0;
-  res.forEach((r, i) => {
-    if (r.status === 'fulfilled' && r.value.items.length){
-      out[keys[i]] = r.value;
-      ok++;
-    }
-  });
-  if (!ok) throw new Error('直连源全部失败');
+  // 两两一批：六个请求同时打过去，接口容易直接 429
+  for (let i = 0; i < keys.length; i += 2){
+    const batch = keys.slice(i, i + 2);
+    const res = await Promise.allSettled(batch.map(k => fetchDirectOne(k, null, true)));
+    res.forEach((r, j) => {
+      if (r.status === 'fulfilled' && r.value.items.length) out[batch[j]] = r.value;
+    });
+    if (i + 2 < keys.length) await sleep(320);
+  }
+  // 主源没拿到的，试备用镜像
+  for (const k of keys){
+    if (out[k] || !BACKUP_SRC[k]) continue;
+    try{
+      out[k] = await fetchDirectOne(k, BACKUP_SRC[k], false);
+    }catch(e){}
+    await sleep(120);
+  }
+  if (!Object.keys(out).length) throw new Error('直连源全部失败');
   return out;
 }
 
